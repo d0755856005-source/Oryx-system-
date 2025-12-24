@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ORXY GAS SYSTEM</title>
+
+<style>
+*{box-sizing:border-box;font-family:Arial}
+body{margin:0;background:#0f172a;color:#e5e7eb}
+.hidden{display:none}
+
+header{
+display:flex;justify-content:space-between;align-items:center;
+padding:10px;background:#020617
+}
+header h2{margin:0;color:#38bdf8}
+
+nav button{
+margin-left:5px;padding:8px 12px;
+background:#1e293b;color:#fff;border:none;border-radius:6px
+}
+
+section{padding:15px}
+
+.card{
+background:#020617;padding:15px;border-radius:10px;
+margin-bottom:15px
+}
+
+input,select,button{
+width:100%;padding:10px;margin:6px 0;
+border-radius:6px;border:none
+}
+input,select{background:#1e293b;color:white}
+button{background:#2563eb;color:white;font-weight:bold}
+button:hover{background:#1d4ed8}
+
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{border:1px solid #334155;padding:6px;text-align:center}
+th{background:#1e293b}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<section id="loginPage">
+<div class="card">
+<h2>ORXY GAS LOGIN</h2>
+<input id="username" placeholder="Username">
+<input id="password" type="password" placeholder="Password (denis)">
+<button onclick="doLogin()">LOGIN</button>
+<p id="loginMsg"></p>
+</div>
+</section>
+
+<!-- APP -->
+<div id="app" class="hidden">
+
+<header>
+<h2 id="userTitle"></h2>
+<nav>
+<button onclick="showPage('home')">Home</button>
+<button onclick="showPage('records')">Records</button>
+<button onclick="refreshPage()">Refresh</button>
+</nav>
+</header>
+
+<section id="home">
+
+<div class="card">
+<h3>STOCK</h3>
+<p>15kg Containers: <b><span id="s15">0</span></b></p>
+<p>6kg Containers: <b><span id="s6">0</span></b></p>
+</div>
+
+<div class="card">
+<h3>EDIT STOCK</h3>
+<input id="add15" type="number" placeholder="Add 15kg stock">
+<input id="add6" type="number" placeholder="Add 6kg stock">
+<button onclick="updateStock()">Save Stock</button>
+</div>
+
+<div class="card">
+<h3>SALES</h3>
+<select id="saleType">
+<option value="c15">Complete 15kg (80,000)</option>
+<option value="r15">Refill 15kg (53,000)</option>
+<option value="c6">Complete 6kg (42,000)</option>
+<option value="r6">Refill 6kg (22,500)</option>
+<option value="new6">New 6kg (37,000)</option>
+<option value="banner">Banner (5,000)</option>
+<option value="figure">Figure (5,000)</option>
+</select>
+<input id="saleQty" type="number" placeholder="Quantity sold">
+<button onclick="addSale()">Add Sale</button>
+<p id="saleMsg"></p>
+</div>
+
+<div class="card">
+<h3>EMPTY CONTAINERS</h3>
+<input id="e15" type="number" placeholder="15kg empty">
+<input id="e6" type="number" placeholder="6kg empty">
+<button onclick="saveEmpty()">Save Empty</button>
+</div>
+
+<div class="card">
+<h3>EXPENSES</h3>
+<input id="expName" placeholder="Expense name">
+<input id="expAmount" type="number" placeholder="Amount">
+<button onclick="addExpense()">Add Expense</button>
+
+<table>
+<thead><tr><th>Name</th><th>Amount</th><th>Del</th></tr></thead>
+<tbody id="expenseTable"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h3>SUMMARY</h3>
+<p>Total Sales: <b><span id="totalSales">0</span></b></p>
+<p>Total Expenses: <b><span id="totalExpenses">0</span></b></p>
+<p>PROFIT: <b><span id="profit">0</span></b></p>
+
+<button onclick="saveRecord()">Save Record</button>
+<button onclick="resetToday()" style="background:#dc2626">Reset Today Profit</button>
+</div>
+
+</section>
+
+<section id="records" class="hidden">
+<div class="card">
+<h3>SAVED RECORDS</h3>
+<div id="recordsView"></div>
+<button onclick="clearRecords()" style="background:#dc2626">Clear Records</button>
+</div>
+</section>
+
+</div>
+
+<script>
+// PRICES
+const prices={
+c15:80000,r15:53000,c6:42000,r6:22500,new6:37000,banner:5000,figure:5000
+};
+
+// LOAD DATA
+let stock15=Number(localStorage.getItem("stock15")||0);
+let stock6=Number(localStorage.getItem("stock6")||0);
+let sales=JSON.parse(localStorage.getItem("sales")||"[]");
+let expenses=JSON.parse(localStorage.getItem("expenses")||"[]");
+let empty15=Number(localStorage.getItem("empty15")||0);
+let empty6=Number(localStorage.getItem("empty6")||0);
+
+// LOGIN
+function doLogin(){
+if(password.value!=="denis"){
+loginMsg.innerText="Wrong password";return;
+}
+localStorage.setItem("orxy_user",username.value);
+loginPage.classList.add("hidden");
+app.classList.remove("hidden");
+userTitle.innerText="User: "+username.value;
+renderAll();
+}
+
+// NAV
+function showPage(id){
+home.classList.add("hidden");
+records.classList.add("hidden");
+document.getElementById(id).classList.remove("hidden");
+displayRecords();
+}
+function refreshPage(){location.reload();}
+
+// RENDER
+function renderAll(){
+s15.innerText=stock15;
+s6.innerText=stock6;
+expenseTable.innerHTML="";
+expenses.forEach((e,i)=>{
+expenseTable.innerHTML+=`
+<tr>
+<td>${e.name}</td>
+<td>${e.amount}</td>
+<td><button onclick="deleteExpense(${i})" style="background:#dc2626">X</button></td>
+</tr>`;
+});
+updateSummary();
+}
+
+// STOCK
+function updateStock(){
+stock15+=Number(add15.value||0);
+stock6+=Number(add6.value||0);
+localStorage.setItem("stock15",stock15);
+localStorage.setItem("stock6",stock6);
+renderAll();
+}
+
+// SALES
+function addSale(){
+let t=saleType.value,q=Number(saleQty.value);
+if(q<=0)return;
+if((t.includes("15")&&stock15<q)||(t.includes("6")&&stock6<q)){
+saleMsg.innerText="No enough stock";return;
+}
+if(t.includes("15"))stock15-=q;
+if(t.includes("6"))stock6-=q;
+sales.push({type:t,qty:q,amount:q*prices[t]});
+localStorage.setItem("sales",JSON.stringify(sales));
+localStorage.setItem("stock15",stock15);
+localStorage.setItem("stock6",stock6);
+renderAll();
+}
+
+// EMPTY
+function saveEmpty(){
+empty15+=Number(e15.value||0);
+empty6+=Number(e6.value||0);
+localStorage.setItem("empty15",empty15);
+localStorage.setItem("empty6",empty6);
+}
+
+// EXPENSES
+function addExpense(){
+if(!expName.value||!expAmount.value)return;
+expenses.push({name:expName.value,amount:Number(expAmount.value)});
+localStorage.setItem("expenses",JSON.stringify(expenses));
+renderAll();
+}
+function deleteExpense(i){
+expenses.splice(i,1);
+localStorage.setItem("expenses",JSON.stringify(expenses));
+renderAll();
+}
+
+// SUMMARY
+function updateSummary(){
+let ts=sales.reduce((a,b)=>a+b.amount,0);
+let te=expenses.reduce((a,b)=>a+b.amount,0);
+totalSales.innerText=ts;
+totalExpenses.innerText=te;
+profit.innerText=ts-te;
+}
+
+// RECORDS
+function saveRecord(){
+let rec=JSON.parse(localStorage.getItem("orxy_records")||"[]");
+rec.push({
+date:new Date().toLocaleString(),
+sales:totalSales.innerText,
+expenses:totalExpenses.innerText,
+profit:profit.innerText
+});
+localStorage.setItem("orxy_records",JSON.stringify(rec));
+alert("Record saved");
+displayRecords();
+}
+
+// DISPLAY RECORDS
+function displayRecords(){
+recordsView.innerHTML="";
+let rec=JSON.parse(localStorage.getItem("orxy_records")||"[]");
+rec.forEach(r=>{
+recordsView.innerHTML+=`
+<div class="card">
+<b>${r.date}</b><br>
+Sales: ${r.sales}<br>
+Expenses: ${r.expenses}<br>
+Profit: ${r.profit}
+</div>`;
+});
+}
+
+// RESET TODAY
+function resetToday(){
+if(!confirm("Reset today sales & expenses?"))return;
+sales=[];expenses=[];
+localStorage.setItem("sales","[]");
+localStorage.setItem("expenses","[]");
+renderAll();
+}
+
+// CLEAR RECORDS
+function clearRecords(){
+if(confirm("Clear all saved records?")){
+localStorage.removeItem("orxy_records");
+displayRecords();
+}
+}
+</script>
+
+</body>
+</html>
